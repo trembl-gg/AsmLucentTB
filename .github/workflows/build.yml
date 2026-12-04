@@ -12,7 +12,21 @@ jobs:
         run: |
           $archive = Join-Path $env:RUNNER_TEMP fasm.zip
           $folder = Join-Path $env:RUNNER_TEMP fasm
-          Invoke-WebRequest https://flatassembler.net/fasmw17335.zip -OutFile $archive
+          $urls = @(
+            'https://flatassembler.net/fasmw17335.zip',
+            'http://flatassembler.net/fasmw17335.zip'
+          )
+          $downloaded = $false
+          foreach ($url in $urls) {
+            try {
+              Invoke-WebRequest -Uri $url -OutFile $archive -ErrorAction Stop
+              $downloaded = $true
+              break
+            } catch {
+              Write-Warning "FASM download failed from ${url}: $($_.Exception.Message)"
+            }
+          }
+          if (-not $downloaded) { throw 'Unable to download FASM archive' }
           if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne '8EF871B369638F63D2DF475A64E9F574DA06B601DB5A3FCB8C12654B7BCF5E81') {
             throw 'Unexpected FASM archive SHA-256'
           }
