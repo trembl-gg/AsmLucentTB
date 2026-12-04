@@ -174,34 +174,15 @@ proc CreateMenuCommandTree
     ret
 endp
 
-proc AppendMenuText uses rdi, hMenu, flags, command, pText
-    locals
-        mi MENUITEMINFO
-    endl
+proc AppendMenuText, hMenu, flags, command, pText
     mov     [hMenu], rcx
     mov     [flags], rdx
     mov     [command], r8
-    mov     [pText], r9
-    fastcall MenuText, [pText]
-    mov     [pText], rax
-    invoke  AppendMenuW, [hMenu], [flags], [command], [pText]
-    test    eax, eax
-    jz      .done
-    invoke  GetMenuItemCount, [hMenu]
-    dec     eax
-    mov     edx, eax
-    lea     rdi, [mi]
-    xor     eax, eax
-    mov     ecx, sizeof.MENUITEMINFO/8
-    rep stosq
-    mov     dword [mi.cbSize], sizeof.MENUITEMINFO
-    mov     dword [mi.fMask], MIIM_DATA
-    mov     rax, [pText]
-    mov     [mi.dwItemData], rax
-    invoke  SetMenuItemInfoW, [hMenu], rdx, TRUE, addr mi
-  .done:
+    fastcall MenuText, r9
+    invoke  AppendMenuW, [hMenu], [flags], [command], rax
     ret
 endp
+
 proc AddAppearanceGroup uses rbx rsi rdi r12 r13, hMenu, baseId, state, hasInherit
     mov     [hMenu], rcx
     mov     [baseId], rdx
@@ -1049,11 +1030,11 @@ proc TrayWndProc uses rbx r12, hwnd, message, wParam, lParam
     je      .reapply_current_state
     cmp     edx, WM_OPEN_TRAY_MENU
     je      .open_for_keyboard
-    cmp     edx, WM_MEASUREITEM
-    je      .measure_item
-    cmp     edx, WM_DRAWITEM
-    je      .draw_item
-    cmp     qword [message], WM_DISPLAYCHANGE
+    cmp     edx, WM_DISPLAYCHANGE
+    je      .display_changed
+    cmp     edx, ASM_WM_DWMCOMPOSITIONCHANGED
+    je      .display_changed
+    cmp     edx, ASM_WM_THEMECHANGED
     je      .display_changed
     cmp     qword [message], WM_TRAY_CALLBACK
     je      .tray_callback
@@ -1111,25 +1092,20 @@ proc TrayWndProc uses rbx r12, hwnd, message, wParam, lParam
     mov     dword [dwTrayIconInstalled], FALSE
     mov     dword [dwTrayIconVersion], 0
     call    RetryTrayIcon
+    call    ResetDynamicState
     xor     eax, eax
     ret
   .reapply_current_state:
     call    RefreshTrayIcon
-    call    ApplyToAllTaskbars
+    call    ResetDynamicState
     xor     eax, eax
     ret
   .display_changed:
-    call    ApplyToAllTaskbars
+    call    ResetDynamicState
     xor     eax, eax
     ret
   .open_for_keyboard:
     jmp     .use_cursor
-  .measure_item:
-    fastcall MeasureTrayMenuItem, [lParam]
-    ret
-  .draw_item:
-    fastcall DrawTrayMenuItem, [lParam]
-    ret
   .command:
     mov     rcx, [wParam]
     and     ecx, 0FFFFh

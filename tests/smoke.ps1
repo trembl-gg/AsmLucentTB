@@ -21,6 +21,11 @@ try {
     $hash = (Get-FileHash -LiteralPath $cfg).Hash
     Test-Oneshot
     if ((Get-FileHash -LiteralPath $cfg).Hash -ne $hash) { throw 'Existing CFG was rewritten.' }
+    foreach ($mode in 'opaque','clear','blur','acrylic','normal') {
+        $percent = if ($mode -eq 'acrylic') { 100 } else { 35 }
+        Set-Content -LiteralPath $cfg -Encoding ascii -Value @("appearance=$mode", "transparency=$percent", 'color=125AB4', 'autostart=0')
+        Test-Oneshot
+    }
     Remove-Item -LiteralPath $cfg
     Set-Content -LiteralPath $json -Encoding ascii -Value '{"language":"ru-RU","desktop_appearance":{"accent":"opaque","color":"#112233FF"},"visible_window_appearance":{"enabled":true,"accent":"clear"}}'
     $hash = (Get-FileHash -LiteralPath $json).Hash
@@ -31,7 +36,7 @@ try {
     }
     if ((Get-FileHash -LiteralPath $json).Hash -ne $hash) { throw 'Original JSON was modified.' }
     Test-Oneshot
-    'PASS: existing CFG, JSON migration, and restart from migrated CFG.'
+    'PASS: existing CFG, five appearance modes, JSON migration, and restart from migrated CFG.'
 } finally {
     foreach ($file in $exe,$cfg,$json,($cfg + '.tmp')) {
         if (Test-Path -LiteralPath $file) { Remove-Item -LiteralPath $file }

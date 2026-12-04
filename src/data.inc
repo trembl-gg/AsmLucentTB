@@ -385,6 +385,7 @@ tblRussianMenuTexts  dq szMenuBaseTitle, szMenuRuBaseTitle,\
 ; ANSI-строки (db)
 ;------------------------------------------------
 szSetWindowCompAttr db 'SetWindowCompositionAttribute',0
+szGetWindowCompAttr db 'GetWindowCompositionAttribute',0
 szCurrentVersion    db CURRENT_VERSION,0
 szConfigMagic       db '; AsmLucentTB configuration',0
 
@@ -623,10 +624,13 @@ section '.bss' data readable writeable
 
 align 8
 
+taskbarAccentCache                  rb ACCENT_CACHE_SLOTS*sizeof.CACHED_ACCENT
 pfnSetWindowCompositionAttribute    dq ?
+pfnGetWindowCompositionAttribute    dq ?
 hWinEventHook                       dq ?
 hForegroundHook                    dq ?
-hAeroPeekButton                   dq ?
+hAeroPeekTaskbar                  dq ?
+hAeroPeekHit                      dq ?
 hTrayWindow                         dq ?
 hTrayIcon                           dq ?
 uTaskbarCreatedMessage              dd ?
@@ -646,14 +650,12 @@ menuIconFont                        dq ?
 menuRoot                            dq ?
 menuDpi                             dd ?
 dwMenuOpen                          dd ?
-menuTrackingSub                     dd ?
-menuHostWnd                         dq ?
-menuListWnd                         dq ?
-menuListOriginalProc                dq ?
+align 8
+styledPopups                       rb (STYLE_MENU_MAX_DEPTH+1)*sizeof.STYLED_POPUP
+menuHoverDelay                     dd ?
 menuTrayOwner                       dq ?
 align 8
 aeroPeekCursor                      POINT
-dwAeroPeekActive                    dd ?
 dwAeroPeekCacheValid                dd FALSE
 align 8
 trayCustomColors                    rd 16

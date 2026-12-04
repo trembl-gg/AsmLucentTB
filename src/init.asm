@@ -10,16 +10,19 @@
 ; Initialize — получает SetWindowCompositionAttribute
 ; Возврат: TRUE при успехе
 ;------------------------------------------------
-proc Initialize
+proc Initialize uses rbx
     invoke  GetModuleHandleW, addr szUser32     ; user32 уже загружен импортом
     test    rax, rax
     jz      .fail
 
-    invoke  GetProcAddress, rax, addr szSetWindowCompAttr
+    mov     rbx, rax
+    invoke  GetProcAddress, rbx, addr szSetWindowCompAttr
     mov     [pfnSetWindowCompositionAttribute], rax
     test    rax, rax
     jz      .fail
 
+    invoke  GetProcAddress, rbx, addr szGetWindowCompAttr
+    mov     [pfnGetWindowCompositionAttribute], rax
     mov     eax, TRUE
     ret
   .fail:

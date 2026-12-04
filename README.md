@@ -1,211 +1,40 @@
 # AsmLucentTB
 
-# English
+Портативная утилита для оформления панели задач Windows 10/11 x64. Написана на FASM: один EXE, без .NET, XAML и установщика.
 
-## Overview
+<img src="docs/tray-ru.jpg" width="332" alt="Русское меню AsmLucentTB в области уведомлений">
 
-**AsmLucentTB** is a lightweight Windows utility designed to apply transparent styling to the Windows taskbar.
+## Быстрый старт
 
-Written entirely in native x86-64 Assembly using [Flat Assembler (FASM)](https://flatassembler.net/), the project focuses on minimal resource consumption, native Windows API integration, and avoiding unnecessary dependencies.
+1. Распакуйте `AsmLucentTB.exe` в доступную для записи папку и запустите его.
+2. Откройте значок AsmLucentTB в области уведомлений. Подменю открываются сбоку при наведении или клавишей →. Для открытия из терминала: `AsmLucentTB.exe --menu`.
+3. Выберите эффект для рабочего стола или одного из динамических профилей. Автозагрузка переключается в том же меню.
 
-AsmLucentTB aims to be a minimal alternative to [TranslucentTB](https://github.com/TranslucentTB/TranslucentTB).
+Доступны обычный, непрозрачный, прозрачный, размытый и акриловый режимы. Профили реагируют на видимые и развёрнутые окна, «Пуск», поиск, представление задач, экономию заряда и Aero Peek. В «Дополнительных» доступны профили прозрачности, импорт, экспорт и сброс. Файл `AsmLucentTB.cfg` хранится рядом с EXE. Подробнее: [настройки и ограничения](docs/configuration.md).
 
-## Features
+## Сборка и тесты
 
-- **Taskbar Transparency** — Applies transparent styling to the Windows taskbar.
-- **Native x64 Assembly** — Written entirely in x86-64 Assembly.
-- **Minimal Dependencies** — No .NET, Electron, or external runtime required.
-- **TranslucentTB Detection** — Detects and attempts to terminate an existing TranslucentTB process.
-- **Startup Management** — Can remove supported TranslucentTB startup entries and register itself in Windows startup.
-- **Multi-Monitor Support** — Handles primary and secondary taskbar windows.
-- **Custom Application Icon** — Includes a dedicated AsmLucentTB icon.
+Требуется FASM с `INCLUDE\WIN64A.INC`. По умолчанию используется `C:\Tools\FASM`; путь можно переопределить через `FASM_DIR`. Иконка уже входит в репозиторий.
 
-## Screenshots
-
-<!-- Add screenshots here -->
-
-## Requirements
-
-- Windows 10 or Windows 11
-- x64 processor and operating system
-
-No additional runtime or framework is required.
-
-## Installation
-
-1. Open the [Releases](../../releases) page.
-2. Download the latest `AsmLucentTB.exe`.
-3. Run the executable.
-4. Follow the startup configuration prompt, if displayed.
-
-> **Note:** If TranslucentTB is detected, AsmLucentTB will attempt to terminate its process and remove supported startup entries.
-
-## Building from Source
-
-### Requirements
-
-- [Flat Assembler (FASM)](https://flatassembler.net/)
-- Windows x64
-- FASM Windows include files (`WIN64A.INC`)
-
-### Compilation
-
-Compile the source file using FASM:
-
-```bat
-fasm src\AsmTaskbar.asm AsmLucentTB.exe
+```powershell
+cmd /c build.bat --ci
+./tests/smoke.ps1
 ```
 
-Make sure the FASM include directory is correctly configured in the source code.
+Результат — `build\AsmLucentTB.exe`. GitHub Actions собирает x64, проверяет загрузку CFG, запуск пяти режимов, миграцию JSON и повторный запуск. Артефакт доступен в запуске workflow **Windows build**; публикация релиза не автоматизирована.
 
-## Technical Details
+## Совместимость с TranslucentTB
 
-| Property | Value |
-|---|---|
-| Project | AsmLucentTB |
-| Language | x86-64 Assembly |
-| Assembler | Flat Assembler |
-| Architecture | x64 |
-| Executable format | PE64 GUI |
-| Operating system | Windows 10 / 11 |
-| Windows API | WinAPI |
-| Dependencies | None |
+AsmLucentTB — независимая реализация с похожим меню и импортом поддерживаемых полей `settings.json`. Это не полная замена: нет предпросмотра оттенка в реальном времени, радиус размытия хранится, но не применяется, `show_peek` управляет эффектом при наведении, а не скрывает кнопку Windows. Оформление и срабатывание профилей зависят от сборки Explorer. Проверка меню и smoke-тесты выполнены на Windows 10 21H2 (19044); Windows 11 и физическая конфигурация с несколькими мониторами не проверялись.
 
-## How It Works
+## Память
 
-AsmLucentTB uses native Windows API functionality to locate taskbar windows and apply a transparency effect.
+Контрольный замер сборки `46f00bb` на Windows 10 21H2 x64, через `Win32_PerfFormattedData_PerfProc_Process`: MiB, то есть 1 048 576 байт.
 
-The application uses `SetWindowCompositionAttribute` to configure the taskbar's visual appearance through the Windows composition system.
+| Сценарий | Частный рабочий набор | Общий рабочий набор |
+| --- | ---: | ---: |
+| Фоновый режим, после таймера обновлений | 2,45 MiB | 12,23 MiB |
+| Открыто меню | 2,91 MiB | 17,07 MiB |
+| После выбора эффекта и закрытия меню | 2,98 MiB | 17,56 MiB |
 
-Startup configuration is handled through the Windows Registry.
-
-## Known Limitations
-
-- `SetWindowCompositionAttribute` is an undocumented Windows API and its behavior may change between Windows versions.
-- Some Windows configurations may render the transparency effect differently.
-- TranslucentTB detection and startup cleanup may not cover every installation method, particularly Microsoft Store startup mechanisms.
-- Windows updates may affect compatibility.
-
-## Project Status
-
-<badge>v1.0.0 — Initial Public Release</badge>
-
-AsmLucentTB is in its early development stage. This release establishes the initial functionality and project foundation.
-
-Bug reports, suggestions, and contributions are welcome.
-
-## Contributing
-
-Contributions are welcome!
-
-If you find a bug or have an idea for improvement:
-
-1. Open an issue.
-2. Describe the problem or suggestion.
-3. Include relevant system information.
-
----
-
-# Русский
-
-## О проекте
-
-**AsmLucentTB** — лёгкая утилита для применения эффекта прозрачности к панели задач Windows.
-
-Программа полностью написана на нативном ассемблере x86-64 с использованием [Flat Assembler (FASM)](https://flatassembler.net/). Основные цели проекта — минимальное потребление ресурсов, интеграция с Windows API и отсутствие ненужных зависимостей.
-
-AsmLucentTB создаётся как минималистичная альтернатива [TranslucentTB](https://github.com/TranslucentTB/TranslucentTB).
-
-## Возможности
-
-- **Прозрачность панели задач** — Применение прозрачного оформления панели задач Windows.
-- **Нативный x64 Assembly** — Полностью написан на ассемблере x86-64.
-- **Минимум зависимостей** — Не требует .NET, Electron или дополнительных сред выполнения.
-- **Обнаружение TranslucentTB** — Обнаруживает запущенный процесс TranslucentTB и пытается завершить его.
-- **Управление автозагрузкой** — Может удалять поддерживаемые записи TranslucentTB из автозагрузки и добавлять собственную запись.
-- **Поддержка нескольких мониторов** — Обрабатывает основную и дополнительные панели задач.
-- **Собственная иконка** — Использует отдельную иконку AsmLucentTB.
-
-## Скриншоты
-
-<!-- Добавьте скриншоты программы сюда -->
-
-## Системные требования
-
-- Windows 10 или Windows 11
-- Процессор и операционная система x64
-
-Дополнительные среды выполнения и фреймворки не требуются.
-
-## Установка
-
-1. Перейдите на страницу [Releases](../../releases).
-2. Скачайте последнюю версию `AsmLucentTB.exe`.
-3. Запустите исполняемый файл.
-4. При появлении запроса настройте автозагрузку.
-
-> **Примечание:** Если обнаружен TranslucentTB, AsmLucentTB попытается завершить его процесс и удалить поддерживаемые записи автозагрузки.
-
-## Сборка из исходного кода
-
-### Необходимые компоненты
-
-- [Flat Assembler (FASM)](https://flatassembler.net/)
-- Windows x64
-- Include-файлы FASM для Windows (`WIN64A.INC`)
-
-### Компиляция
-
-Скомпилируйте исходный файл с помощью FASM:
-
-```bat
-fasm src\AsmTaskbar.asm AsmLucentTB.exe
-```
-
-Убедитесь, что путь к каталогу с include-файлами FASM правильно указан в исходном коде.
-
-## Техническая информация
-
-| Свойство | Значение |
-|---|---|
-| Проект | AsmLucentTB |
-| Язык | Assembly x86-64 |
-| Ассемблер | Flat Assembler |
-| Архитектура | x64 |
-| Формат исполняемого файла | PE64 GUI |
-| Операционная система | Windows 10 / 11 |
-| Windows API | WinAPI |
-| Зависимости | Отсутствуют |
-
-## Принцип работы
-
-AsmLucentTB использует нативные функции Windows API для обнаружения окон панели задач и применения эффекта прозрачности.
-
-Для изменения визуального оформления панели задач используется `SetWindowCompositionAttribute`, позволяющий настраивать эффекты композиции окон Windows.
-
-Настройка автозагрузки осуществляется через реестр Windows.
-
-## Известные ограничения
-
-- `SetWindowCompositionAttribute` является недокументированным API Windows, поэтому его поведение может изменяться между версиями ОС.
-- На некоторых конфигурациях Windows эффект прозрачности может отображаться иначе.
-- Обнаружение TranslucentTB и очистка автозагрузки могут не охватывать все способы установки, в особенности механизмы автозапуска Microsoft Store.
-- Обновления Windows могут повлиять на совместимость.
-
-## Статус проекта
-
-**v1.0.0 — Первый публичный релиз**
-
-AsmLucentTB находится на ранней стадии разработки. Этот релиз закладывает основу проекта и представляет его первоначальную функциональность.
-
-Сообщения об ошибках, предложения и помощь в развитии проекта приветствуются.
-
-## Участие в разработке
-
-Вы можете помочь развитию проекта!
-
-Если вы обнаружили ошибку или хотите предложить улучшение:
-
-1. Создайте Issue.
-2. Опишите проблему или предложение.
-3. Приложите информацию о системе и версии Windows.
+Общий рабочий набор включает разделяемые страницы системных DLL. Сравнивайте приложения по одной и той же метрике, на одной системе и при одинаковом сценарии.

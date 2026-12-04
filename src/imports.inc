@@ -32,6 +32,7 @@ import kernel32,\
     HeapFree,'HeapFree',\
     SetLastError,'SetLastError',\
     GetSystemPowerStatus,'GetSystemPowerStatus',\
+    GetTickCount64,'GetTickCount64',\
     GetUserDefaultUILanguage,'GetUserDefaultUILanguage',\
     LocalFree,'LocalFree',\
     MoveFileExW,'MoveFileExW',\
@@ -51,15 +52,15 @@ import kernel32,\
 
 import user32,\
     AppendMenuW,'AppendMenuW',\
-    SetMenuInfo,'SetMenuInfo',\
-    SetMenuItemInfoW,'SetMenuItemInfoW',\
     SystemParametersInfoW,'SystemParametersInfoW',\
     DrawTextW,'DrawTextW',\
     FillRect,'FillRect',\
     GetDC,'GetDC',\
     ReleaseDC,'ReleaseDC',\
     GetSysColorBrush,'GetSysColorBrush',\
-    GetWindowTextLengthW,'GetWindowTextLengthW',\
+    WindowFromPoint,'WindowFromPoint',\
+    IsChild,'IsChild',\
+    ScreenToClient,'ScreenToClient',\
     SetWindowLongPtrW,'SetWindowLongPtrW',\
     SetWindowRgn,'SetWindowRgn',\
     SetFocus,'SetFocus',\
@@ -79,10 +80,10 @@ import user32,\
     FindWindowW,'FindWindowW',\
     FindWindowExW,'FindWindowExW',\
     GetCursorPos,'GetCursorPos',\
+    GetAncestor,'GetAncestor',\
     GetForegroundWindow,'GetForegroundWindow',\
     GetClassNameW,'GetClassNameW',\
     GetMenuItemCount,'GetMenuItemCount',\
-    GetMenuItemInfoW,'GetMenuItemInfoW',\
     GetMenuItemID,'GetMenuItemID',\
     LoadCursorW,'LoadCursorW',\
     GetMenuState,'GetMenuState',\

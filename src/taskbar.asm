@@ -363,8 +363,9 @@ proc IsVisibleUserWindow uses rbx, hwnd
     mov     rbx, rcx
     test    rbx, rbx
     jz      .no
-    cmp     rbx, [menuHostWnd]
-    je      .no
+    fastcall IsStyledMenuWindow, rbx
+    test    eax, eax
+    jnz     .no
     invoke  GetShellWindow
     cmp     rbx, rax
     je      .no
@@ -465,93 +466,60 @@ proc InactiveWindowRuleEnumProc uses rbx, hwnd, hMonitor
     ret
 endp
 
-; Aero Peek is activated by hovering the shell's Show Desktop button.
-proc AeroPeekButtonEnumProc uses rbx, hwnd, lParam
-    mov     [hwnd], rcx
-    mov     [lParam], rdx
+; Aero Peek only affects the taskbar whose visible Show Desktop button is hit.
+proc AeroPeekButtonEnumProc, hwnd, lParam
     locals
         szClass rw CLASS_NAME_CCH
-        buttonRect RECT
     endl
+    mov     [hwnd], rcx
+    mov     [lParam], rdx
+    cmp     rcx, [hAeroPeekHit]
+    je      .class
+    invoke  IsChild, [hwnd], [hAeroPeekHit]
+    test    eax, eax
+    jz      .continue
+  .class:
     invoke  GetClassNameW, [hwnd], addr szClass, CLASS_NAME_CCH
     test    eax, eax
     jz      .continue
     invoke  lstrcmpiW, addr szClass, addr szPeekButtonClass
     test    eax, eax
-    jz      .check_bounds
+    jz      .hit
     invoke  lstrcmpiW, addr szClass, addr szPeekButtonClass2
     test    eax, eax
     jnz     .continue
-  .check_bounds:
-    invoke  GetWindowRect, [hwnd], addr buttonRect
-    test    eax, eax
-    jz      .continue
-    mov     rbx, [lParam]
-    mov     eax, [rbx + POINT.x]
-    cmp     eax, [buttonRect.left]
-    jl      .continue
-    cmp     eax, [buttonRect.right]
-    jge     .continue
-    mov     eax, [rbx + POINT.y]
-    cmp     eax, [buttonRect.top]
-    jl      .continue
-    cmp     eax, [buttonRect.bottom]
-    jge     .continue
-    mov     dword [dwAeroPeekActive], TRUE
-    xor     eax, eax                    ; stop enumeration after a hit
-    ret
-  .continue:
-    mov     eax, TRUE
-    ret
-endp
-
-; Check every primary/secondary taskbar, including secondary taskbars nested
-; under shell windows instead of exposed as top-level windows.
-proc AeroPeekTaskbarEnumProc uses rbx, hwnd, lParam
-    mov     [hwnd], rcx
-    mov     [lParam], rdx
-    fastcall IsTaskbarWindow, [hwnd]
-    test    eax, eax
-    jz      .continue
-    invoke  EnumChildWindows, [hwnd], addr AeroPeekButtonEnumProc, [lParam]
-    cmp     dword [dwAeroPeekActive], TRUE
-    jne     .continue
+  .hit:
+    mov     rax, [lParam]
+    mov     [hAeroPeekTaskbar], rax
     xor     eax, eax
     ret
   .continue:
     mov     eax, TRUE
-    ret
-endp
-
-proc AeroPeekTopLevelEnumProc uses rbx, hwnd, lParam
-    mov     [hwnd], rcx
-    mov     [lParam], rdx
-    fastcall AeroPeekTaskbarEnumProc, [hwnd], [lParam]
-    cmp     dword [dwAeroPeekActive], TRUE
-    je      .stop
-    invoke  EnumChildWindows, [hwnd], addr AeroPeekTaskbarEnumProc, [lParam]
-    cmp     dword [dwAeroPeekActive], TRUE
-    je      .stop
-    mov     eax, TRUE
-    ret
-  .stop:
-    xor     eax, eax
     ret
 endp
 
 proc IsAeroPeekActive uses rbx
-    mov     dword [dwAeroPeekActive], FALSE
+    mov     qword [hAeroPeekTaskbar], 0
     invoke  GetCursorPos, addr aeroPeekCursor
     test    eax, eax
-    jz      .no
-    invoke  EnumWindows, addr AeroPeekTopLevelEnumProc, addr aeroPeekCursor
-    cmp     dword [dwAeroPeekActive], FALSE
-    jne     .yes
-  .no:
-    xor     eax, eax
-    ret
-  .yes:
-    mov     eax, TRUE
+    jz      .done
+    invoke  WindowFromPoint, qword [aeroPeekCursor]
+    mov     [hAeroPeekHit], rax
+    mov     rbx, rax
+    test    rbx, rbx
+    jz      .done
+  .parent:
+    fastcall IsTaskbarWindow, rbx
+    test    eax, eax
+    jnz     .taskbar
+    invoke  GetAncestor, rbx, 1 ; GA_PARENT (not the owner window)
+    mov     rbx, rax
+    test    rbx, rbx
+    jnz     .parent
+    jmp     .done
+  .taskbar:
+    invoke  EnumChildWindows, rbx, addr AeroPeekButtonEnumProc, rbx
+  .done:
     ret
 endp
 
@@ -603,11 +571,12 @@ endp
 
 ; GetCurrentAppearance — выбирает профиль для Start, Search и окон
 ; в максимальном размере; возвращает базовый эффект при отсутствии совпадения.
-proc GetCurrentAppearance uses rbx r12 r13, hMonitor
+proc GetCurrentAppearance uses rbx r12 r13, hMonitor, hTaskbar
     locals
         windows TASKBAR_WINDOWS
     endl
     mov     [hMonitor], rcx
+    mov     [hTaskbar], rdx
     ; Match TranslucentTB's dynamic-mode precedence: battery, Task View,
     ; Start, Search, maximized window, visible window, then desktop. Aero Peek
     ; modifies the selected state below according to that profile's show_peek.
@@ -705,14 +674,12 @@ proc GetCurrentAppearance uses rbx r12 r13, hMonitor
     mov     r12d, eax
     mov     r13d, edx
     cmp     dword [dwAeroPeekCacheValid], TRUE
-    jne     .refresh_peek_state
-    mov     eax, [dwAeroPeekActive]
-    jmp     .peek_state_ready
-  .refresh_peek_state:
+    je      .peek_state_ready
     call    IsAeroPeekActive
   .peek_state_ready:
-    test    eax, eax
-    jz      .return_selected
+    mov     rax, [hTaskbar]
+    cmp     rax, [hAeroPeekTaskbar]
+    jne     .return_selected
     mov     eax, [dwPeekAppearance]
     cmp     eax, APPEARANCE_INHERIT
     je      .return_selected
@@ -727,6 +694,7 @@ endp
 proc ApplyTransparency uses rbx r12 r13
     locals
         dwmBorderColor dd ?
+        currentBorder dd ?
         hMonitor dq ?
     endl
     test    rcx, rcx
@@ -737,13 +705,13 @@ proc ApplyTransparency uses rbx r12 r13
     mov     dword [accentPolicy], ACCENT_DISABLED
     mov     dword [accentPolicy+4], 0
     mov     dword [accentColor], 0
-    invoke  pfnSetWindowCompositionAttribute, rbx, addr compositionData
+    fastcall SetTaskbarAccent, rbx
     mov     dword [dwmBorderColor], DWMWA_COLOR_DEFAULT
     jmp     .set_border
   .profile:
     invoke  MonitorFromWindow, rbx, TRAY_MONITOR_NEAREST
     mov     [hMonitor], rax
-    fastcall GetCurrentAppearance, rax
+    fastcall GetCurrentAppearance, rax, rbx
     mov     r12d, eax
     mov     [dwActiveProfile], edx
     invoke  GetForegroundWindow
@@ -773,7 +741,7 @@ proc ApplyTransparency uses rbx r12 r13
     je      .accent_rule_applied
     mov     r12d, [windowRuleAccent]
   .accent_rule_applied:
-    cmp     dword [dwAeroPeekActive], TRUE
+    cmp     rbx, [hAeroPeekTaskbar]
     jne     .peek_style_done
     mov     edx, [dwActiveProfile]
     lea     rax, [dwProfileShowPeek]
@@ -826,28 +794,34 @@ proc ApplyTransparency uses rbx r12 r13
   .store_active_colors:
     mov     [dwActiveTintColor], r8d
     mov     [dwActiveTransparency], r9d
+  .try_accent:
     call    UpdateAccentColor
-    invoke  pfnSetWindowCompositionAttribute, rbx, addr compositionData
+    fastcall SetTaskbarAccent, rbx
     test    eax, eax
     jnz     .apply_line
-    cmp     dword [accentPolicy], ACCENT_ENABLE_TRANSPARENTGRADIENT
+    ; If Explorer rejects a blur mode, fall back without losing tint/alpha.
+    mov     eax, [accentPolicy]
+    cmp     eax, ACCENT_ENABLE_ACRYLICBLURBEHIND
+    je      .fallback_blur
+    cmp     eax, ACCENT_ENABLE_BLURBEHIND
     jne     .accent_failed
-    ; If Windows refuses the clear state, use the older blur state as a visible fallback.
+    mov     dword [accentPolicy], ACCENT_ENABLE_TRANSPARENTGRADIENT
+    jmp     .try_accent
+  .fallback_blur:
     mov     dword [accentPolicy], ACCENT_ENABLE_BLURBEHIND
-    mov     dword [accentColor], 01000000h
-    invoke  pfnSetWindowCompositionAttribute, rbx, addr compositionData
-    test    eax, eax
-    jnz     .apply_line
+    mov     dword [accentPolicy+4], ACCENT_FLAG_USE_GRADIENT
+    jmp     .try_accent
   .accent_failed:
     mov     dword [dwAccentApplyFailed], TRUE
     jmp     .apply_line
   .restore_normal:
-    ; WM_DWMCOMPOSITIONCHANGED is only a notification and does not reset
-    ; Accent Policy. Explicitly disable the policy on every taskbar HWND.
+    ; Clear our accent and restore the shell's own border color.
     mov     dword [accentPolicy], ACCENT_DISABLED
     mov     dword [accentPolicy + 4], 0
     mov     dword [accentColor], 0
-    invoke  pfnSetWindowCompositionAttribute, rbx, addr compositionData
+    fastcall SetTaskbarAccent, rbx
+    mov     dword [dwmBorderColor], DWMWA_COLOR_DEFAULT
+    jmp     .set_border
   .apply_line:
     mov     edx, [dwActiveProfile]
     lea     rax, [dwProfileShowLine]
@@ -865,9 +839,115 @@ proc ApplyTransparency uses rbx r12 r13
   .store_line_color:
     mov     [dwmBorderColor], eax
   .set_border:
-    ; DWM_BORDER_COLOR is supported on Windows 11; older Windows ignores it.
+    ; Some builds expose DWM_BORDER_COLOR only through the setter.
+    invoke  DwmGetWindowAttribute, rbx, DWMWA_BORDER_COLOR, addr currentBorder, 4
+    test    eax, eax
+    js      .write_border
+    mov     eax, [currentBorder]
+    cmp     eax, [dwmBorderColor]
+    je      .done
+  .write_border:
     invoke  DwmSetWindowAttribute, rbx, DWMWA_BORDER_COLOR, addr dwmBorderColor, 4
   .done:
+    ret
+endp
+
+ACCENT_CACHE_SLOTS = 16
+ACCENT_RECOVER_MS = 5000
+struct CACHED_ACCENT
+    window dq ?
+    policy dq ?
+    color dd ?
+    pad dd ?
+    until dq ?
+ends
+
+; Use the live policy when the shell exposes it. Older shells can refuse a
+; cross-process read, so throttle identical writes but still recover resets.
+proc SetTaskbarAccent uses rbx rsi rdi r12 r13, hwnd
+    locals
+        current rq 2
+        query rq 3
+    endl
+    mov     rbx, rcx
+    cmp     qword [pfnGetWindowCompositionAttribute], 0
+    je      .cached
+    mov     qword [query], WCA_ACCENT_POLICY
+    lea     rax, [current]
+    mov     qword [query+8], rax
+    mov     qword [query+16], 16
+    invoke  pfnGetWindowCompositionAttribute, rbx, addr query
+    test    eax, eax
+    jz      .cached
+    mov     rax, qword [current]
+    cmp     rax, qword [accentPolicy]
+    jne     .write_live
+    mov     eax, dword [current+8]
+    cmp     eax, [accentColor]
+    je      .unchanged
+  .write_live:
+    invoke  pfnSetWindowCompositionAttribute, rbx, addr compositionData
+    ret
+  .cached:
+    lea     rsi, [taskbarAccentCache]
+    mov     rdi, rsi
+    mov     ecx, ACCENT_CACHE_SLOTS
+  .slot:
+    cmp     rbx, [rsi+CACHED_ACCENT.window]
+    je      .found
+    mov     rax, [rdi+CACHED_ACCENT.until]
+    cmp     rax, [rsi+CACHED_ACCENT.until]
+    cmova   rdi, rsi
+    add     rsi, sizeof.CACHED_ACCENT
+    loop    .slot
+    mov     rsi, rdi
+    xor     r13d, r13d
+    jmp     .now
+  .found:
+    mov     r13, [rsi+CACHED_ACCENT.until]
+  .now:
+    invoke  GetTickCount64
+    mov     r12, rax
+    cmp     rax, r13
+    jae     .write_cached
+    mov     rax, qword [accentPolicy]
+    cmp     rax, [rsi+CACHED_ACCENT.policy]
+    jne     .write_cached
+    mov     eax, [accentColor]
+    cmp     eax, [rsi+CACHED_ACCENT.color]
+    je      .unchanged
+  .write_cached:
+    invoke  pfnSetWindowCompositionAttribute, rbx, addr compositionData
+    test    eax, eax
+    jz      .done
+    cmp     dword [accentPolicy], ACCENT_DISABLED
+    jne     .remember
+    cmp     [rsi+CACHED_ACCENT.window], rbx
+    jne     .refresh_normal
+    cmp     dword [rsi+CACHED_ACCENT.policy], ACCENT_DISABLED
+    je      .remember
+  .refresh_normal:
+    ; Ask Explorer to repaint its own Normal brush once per transition.
+    invoke  PostMessageW, rbx, ASM_WM_DWMCOMPOSITIONCHANGED, 1, 0
+  .remember:
+    mov     [rsi+CACHED_ACCENT.window], rbx
+    mov     rdx, qword [accentPolicy]
+    mov     [rsi+CACHED_ACCENT.policy], rdx
+    mov     edx, [accentColor]
+    mov     [rsi+CACHED_ACCENT.color], edx
+    add     r12, ACCENT_RECOVER_MS
+    mov     [rsi+CACHED_ACCENT.until], r12
+  .unchanged:
+    mov     eax, TRUE
+  .done:
+    ret
+endp
+
+proc ResetAccentCache uses rdi
+    lea     rdi, [taskbarAccentCache]
+    xor     eax, eax
+    mov     ecx, ACCENT_CACHE_SLOTS*sizeof.CACHED_ACCENT/8
+    rep stosq
     ret
 endp
 
@@ -949,6 +1029,7 @@ proc ApplyToAllTaskbars
 endp
 
 proc ResetDynamicState
+    call    ResetAccentCache
     call    ApplyToAllTaskbars
     ret
 endp
@@ -990,6 +1071,7 @@ proc WinEventProc uses rbx
     fastcall IsTaskbarWindow, rbx
     test    eax, eax
     jz      .skip
+    call    ResetAccentCache
     fastcall ApplyTransparency, rbx
     jmp     .skip
   .foreground_changed:
