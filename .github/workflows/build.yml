@@ -1,0 +1,31 @@
+name: Windows build
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch FASM 1.73.35
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP fasm.zip
+          $folder = Join-Path $env:RUNNER_TEMP fasm
+          Invoke-WebRequest https://flatassembler.net/fasmw17335.zip -OutFile $archive
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne '8EF871B369638F63D2DF475A64E9F574DA06B601DB5A3FCB8C12654B7BCF5E81') {
+            throw 'Unexpected FASM archive SHA-256'
+          }
+          Expand-Archive -LiteralPath $archive -DestinationPath $folder
+          $assembler = Get-ChildItem -LiteralPath $folder -Filter fasm.exe -Recurse | Select-Object -First 1
+          if (-not $assembler) { throw 'FASM not found in the archive' }
+          "FASM_DIR=$($assembler.DirectoryName)" >> $env:GITHUB_ENV
+      - name: Assemble x64
+        run: cmd /c build.bat --ci
+      - name: Exercise config loading and JSON migration
+        run: ./tests/smoke.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AsmLucentTB-x64
+          path: build/AsmLucentTB.exe
+          if-no-files-found: error
