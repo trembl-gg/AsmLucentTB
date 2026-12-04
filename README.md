@@ -17,12 +17,8 @@ AsmLucentTB aims to be a minimal alternative to [TranslucentTB](https://github.c
 - **Minimal Dependencies** — No .NET, Electron, or external runtime required.
 - **TranslucentTB Detection** — Detects and attempts to terminate an existing TranslucentTB process.
 - **Startup Management** — Can remove supported TranslucentTB startup entries and register itself in Windows startup.
-- **Multi-Monitor Support** — Handles primary and secondary taskbar windows.
+- **Secondary taskbar support** — Handles the primary taskbar and the first matching secondary taskbar.
 - **Custom Application Icon** — Includes a dedicated AsmLucentTB icon.
-
-## Screenshots
-
-<!-- Add screenshots here -->
 
 ## Requirements
 
@@ -50,13 +46,13 @@ No additional runtime or framework is required.
 
 ### Compilation
 
-Compile the source file using FASM:
+Extract the Windows FASM distribution and keep its `INCLUDE` folder next to `fasm.exe`. Run the following in Command Prompt from the repository root:
 
 ```bat
-fasm src\AsmTaskbar.asm AsmLucentTB.exe
+build.bat "C:\Tools\FASM"
 ```
 
-Make sure the FASM include directory is correctly configured in the source code.
+Replace the example path with your FASM directory. You can also set `FASM_DIR` before running `build.bat`. The output is `build\AsmLucentTB.exe`. No source edits are required.
 
 ## Technical Details
 
@@ -77,7 +73,9 @@ AsmLucentTB uses native Windows API functionality to locate taskbar windows and 
 
 The application uses `SetWindowCompositionAttribute` to configure the taskbar's visual appearance through the Windows composition system.
 
-Startup configuration is handled through the Windows Registry.
+The checked-out source runs in the background and reapplies transparency every 500 ms. Startup configuration is handled through the Windows Registry.
+
+To stop it, end `AsmLucentTB.exe` in Task Manager. To prevent it from launching again, disable its startup entry (`AsmTaskbar`) or remove only that registry value under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`. If the taskbar stays transparent, restart Windows Explorer from Task Manager.
 
 ## Known Limitations
 
@@ -88,7 +86,7 @@ Startup configuration is handled through the Windows Registry.
 
 ## Project Status
 
-<badge>v1.0.0 — Initial Public Release</badge>
+[v1.0 — Initial public release](https://github.com/trembl-gg/AsmLucentTB/releases/tag/v1.0)
 
 AsmLucentTB is in its early development stage. This release establishes the initial functionality and project foundation.
 
@@ -123,12 +121,8 @@ AsmLucentTB создаётся как минималистичная альте�
 - **Минимум зависимостей** — Не требует .NET, Electron или дополнительных сред выполнения.
 - **Обнаружение TranslucentTB** — Обнаруживает запущенный процесс TranslucentTB и пытается завершить его.
 - **Управление автозагрузкой** — Может удалять поддерживаемые записи TranslucentTB из автозагрузки и добавлять собственную запись.
-- **Поддержка нескольких мониторов** — Обрабатывает основную и дополнительные панели задач.
+- **Поддержка дополнительной панели** — Обрабатывает основную панель и первую найденную дополнительную панель задач.
 - **Собственная иконка** — Использует отдельную иконку AsmLucentTB.
-
-## Скриншоты
-
-<!-- Добавьте скриншоты программы сюда -->
 
 ## Системные требования
 
@@ -156,13 +150,13 @@ AsmLucentTB создаётся как минималистичная альте�
 
 ### Компиляция
 
-Скомпилируйте исходный файл с помощью FASM:
+Распакуйте FASM для Windows. Папка `INCLUDE` должна быть рядом с `fasm.exe`. В командной строке из корня репозитория выполните:
 
 ```bat
-fasm src\AsmTaskbar.asm AsmLucentTB.exe
+build.bat "C:\Tools\FASM"
 ```
 
-Убедитесь, что путь к каталогу с include-файлами FASM правильно указан в исходном коде.
+Замените путь в примере на свой каталог FASM. Можно также указать его в переменной `FASM_DIR` и запустить `build.bat` без аргумента. Результат сборки: `build\AsmLucentTB.exe`. Менять исходники не нужно.
 
 ## Техническая информация
 
@@ -183,7 +177,9 @@ AsmLucentTB использует нативные функции Windows API д�
 
 Для изменения визуального оформления панели задач используется `SetWindowCompositionAttribute`, позволяющий настраивать эффекты композиции окон Windows.
 
-Настройка автозагрузки осуществляется через реестр Windows.
+Версия из текущих исходников работает в фоне и обновляет прозрачность каждые 500 мс. Настройка автозагрузки осуществляется через реестр Windows.
+
+Чтобы остановить утилиту, завершите `AsmLucentTB.exe` в диспетчере задач. Чтобы она не запускалась снова, отключите запись автозагрузки (`AsmTaskbar`) или удалите только это значение из `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`. Если панель осталась прозрачной, перезапустите Проводник из диспетчера задач.
 
 ## Известные ограничения
 
@@ -194,7 +190,7 @@ AsmLucentTB использует нативные функции Windows API д�
 
 ## Статус проекта
 
-**v1.0.0 — Первый публичный релиз**
+[v1.0 — Первый публичный релиз](https://github.com/trembl-gg/AsmLucentTB/releases/tag/v1.0)
 
 AsmLucentTB находится на ранней стадии разработки. Этот релиз закладывает основу проекта и представляет его первоначальную функциональность.
 

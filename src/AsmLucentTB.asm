@@ -21,7 +21,7 @@
 ;================================================================
 
 format PE64 GUI 5.0
-include 'C:\Tools\FASM\INCLUDE\WIN64A.INC'
+include 'WIN64A.INC'
 entry start
 
 ;================================================================
@@ -1072,7 +1072,7 @@ resource icons, 1, LANG_NEUTRAL, icon_data
 
 resource group_icons, 1, LANG_NEUTRAL, main_icon
 
-icon main_icon, icon_data, 'AsmLucentTB.ico'
+icon main_icon, icon_data, '../AsmLucentTB.ico'
 
 ;================================================================
 ; END
