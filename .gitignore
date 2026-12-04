@@ -7,3 +7,4 @@ build/*
 *.exp
 *.lib
 *.png
+!AsmLucentTB.png
