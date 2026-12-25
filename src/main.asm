@@ -52,6 +52,7 @@ start:
     test    eax, eax
     jz      .init_failed
 
+    call    ReadSystemTransparency
     call    ParseCommandLine
     cmp     dword [dwRunMode], MODE_ONESHOT
     je      .oneshot

@@ -33,6 +33,8 @@ align 2
 szPeekButtonClass2  du 'TrayShowDesktopButton',0
 
 align 2
+szPersonalizeKey    du 'Software\Microsoft\Windows\CurrentVersion\Themes\Personalize',0
+szEnableTransparency du 'EnableTransparency',0
 szRunKey            du 'Software\Microsoft\Windows\CurrentVersion\Run',0
 align 2
 szAppKey            du 'Software\AsmLucentTB',0
@@ -215,8 +217,6 @@ szMenuShowLine      du 'Show line',0
 align 2
 szMenuDisableSaving du 'Disable saving',0
 align 2
-szMenuHideTray      du 'Hide tray icon',0
-align 2
 szMenuUseXamlContextMenu du 'Styled tray menu',0
 align 2
 szMenuResetDynamicState du 'Reset dynamic state',0
@@ -293,8 +293,6 @@ szMenuRuShowLine    du 'Показывать линию',0
 align 2
 szMenuRuDisableSaving du 'Не сохранять настройки',0
 align 2
-szMenuRuHideTray    du 'Скрыть значок в трее',0
-align 2
 szMenuRuXamlContextMenu du 'Оформленное меню',0
 align 2
 szMenuRuResetDynamicState du 'Сбросить динамическое состояние',0
@@ -364,7 +362,6 @@ tblRussianMenuTexts  dq szMenuBaseTitle, szMenuRuBaseTitle,\
                         szMenuShowPeek, szMenuRuShowPeek,\
                         szMenuShowLine, szMenuRuShowLine,\
                         szMenuDisableSaving, szMenuRuDisableSaving,\
-                        szMenuHideTray, szMenuRuHideTray,\
                         szMenuUseXamlContextMenu, szMenuRuXamlContextMenu,\
                         szMenuResetDynamicState, szMenuRuResetDynamicState,\
                         szMenuResetSettings, szMenuRuResetSettings,\
@@ -402,7 +399,6 @@ szKeyDesktop        db 'desktop',0
 szKeyBattery        db 'batterysaver',0
 szKeyPeek           db 'aeropeek',0
 szKeyBaseBlurRadius db 'blur_radius',0
-szKeyHideTray       db 'hidetray',0
 szKeyDisableSaving  db 'disablesaving',0
 szKeyXamlContextMenu db 'use_xaml_context_menu',0
 szKeyLanguage       db 'language',0
@@ -484,7 +480,6 @@ szJsonWindowTitle   db 'window_title',0
 szJsonProcessName   db 'process_name',0
 szJsonInactive      db 'inactive',0
 szKeyRule           db 'rule',0
-szJsonHideTray      db 'hide_tray',0
 szJsonDisableSaving db 'disable_saving',0
 szJsonXamlContextMenu db 'use_xaml_context_menu',0
 szJsonLanguage      db 'language',0
@@ -545,7 +540,6 @@ szFmtConfig         db '; AsmLucentTB configuration',13,10,\
                        'desktop=%s',13,10,\
                        'batterysaver=%s',13,10,\
                        'aeropeek=%s',13,10,\
-                       'hidetray=%s',13,10,\
                        'disablesaving=%s',13,10,\
                        'use_xaml_context_menu=%s',13,10,'language=%s',13,10,\
                        'autostart=%s',13,10,0
@@ -590,11 +584,6 @@ dwRunMode           dd MODE_EVENT
 dwTransparency      dd DEFAULT_TRANSPARENCY
 dwTintColor         dd 000000h
 dwAutostart         dd AUTOSTART_ASK
-dwHideTray          dd FALSE
-dwTrayIconInstalled dd FALSE
-dwTrayIconVersion   dd 0
-dwDynamicHotkeyRegistered dd FALSE
-dwAutostartError    dd 0
 dwDisableSaving     dd FALSE
 dwUseXamlContextMenu dd TRUE
 dwMenuLanguage      dd MENU_LANGUAGE_ENGLISH
@@ -615,6 +604,12 @@ dwActiveProfile dd PROFILE_BASE
 dwProfileShowPeek dd FALSE, TRUE, TRUE, TRUE, FALSE, FALSE, TRUE, TRUE, TRUE
 dwProfileShowLine dd FALSE, TRUE, TRUE, TRUE, TRUE, FALSE, FALSE, FALSE, FALSE
 dwProfileBlur10 dd 90, 8 dup (90)
+CONFIG_STATE_CORE_BYTES = $ - dwTransparency
+
+dwTrayIconVersion   dd 0
+dwDynamicHotkeyRegistered dd FALSE
+dwAutostartError    dd 0
+dwSystemTransparency dd TRUE
 dwAccentApplyFailed dd FALSE
 dwRestoreTaskbars   dd FALSE
 ;================================================================

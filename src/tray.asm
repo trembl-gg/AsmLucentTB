@@ -51,12 +51,9 @@ proc InstallTrayIcon uses rbx
     lea     rcx, [trayIconData.szTip]
     lea     rdx, [szTrayTip]
     invoke  lstrcpyW, rcx, rdx
-    cmp     dword [dwHideTray], TRUE
-    je      .already_initialized
     invoke  Shell_NotifyIconW, NIM_ADD, addr trayIconData
     test    eax, eax
     jz      .tray_unavailable
-    mov     dword [dwTrayIconInstalled], TRUE
     call    SetTrayIconVersion
     mov     eax, TRUE
     ret
@@ -68,7 +65,10 @@ proc InstallTrayIcon uses rbx
     xor     eax, eax
     ret
   .fail:
-    call    RemoveTrayIcon
+    cmp     qword [hTrayWindow], 0
+    je      .tray_unavailable
+    invoke  DestroyWindow, [hTrayWindow]
+    mov     qword [hTrayWindow], 0
     xor     eax, eax
     ret
 endp
@@ -88,7 +88,6 @@ proc RemoveTrayIcon
     cmp     qword [hTrayWindow], 0
     je      .done
     invoke  Shell_NotifyIconW, NIM_DELETE, addr trayIconData
-    mov     dword [dwTrayIconInstalled], FALSE
     mov     dword [dwTrayIconVersion], 0
     invoke  DestroyWindow, [hTrayWindow]
     mov     qword [hTrayWindow], 0
@@ -102,8 +101,6 @@ endp
 
 ; Retry icon registration until Explorer accepts it after startup/restart.
 proc RetryTrayIcon
-    cmp     dword [dwHideTray], TRUE
-    je      .done
     cmp     qword [hTrayWindow], 0
     je      .initialize
     cmp     qword [hTrayIcon], 0
@@ -116,56 +113,16 @@ proc RetryTrayIcon
     invoke  Shell_NotifyIconW, NIM_ADD, addr trayIconData
     test    eax, eax
     jz      .done
-    mov     dword [dwTrayIconInstalled], TRUE
     call    SetTrayIconVersion
     ret
   .modified:
-    mov     dword [dwTrayIconInstalled], TRUE
     cmp     dword [dwTrayIconVersion], NOTIFYICON_VERSION_4
     je      .done
     call    SetTrayIconVersion
-  .initialize:
-    call    InstallTrayIcon
-  .done:
-    ret
-endp
-
-; Refresh an existing icon after a second launch. NIM_MODIFY handles the
-; common case; NIM_ADD restores it if Explorer has lost the registration.
-proc RefreshTrayIcon
-    cmp     dword [dwHideTray], TRUE
-    je      .hide
-    cmp     qword [hTrayWindow], 0
-    je      .initialize
-    cmp     qword [hTrayIcon], 0
-    je      .initialize
-    invoke  Shell_NotifyIconW, NIM_MODIFY, addr trayIconData
-    test    eax, eax
-    jnz     .installed
-    invoke  Shell_NotifyIconW, NIM_ADD, addr trayIconData
-    test    eax, eax
-    jz      .done
-    call    SetTrayIconVersion
-  .installed:
-    mov     dword [dwTrayIconInstalled], TRUE
-    mov     eax, TRUE
     ret
   .initialize:
     call    InstallTrayIcon
-    ret
-  .hide:
-    cmp     qword [hTrayWindow], 0
-    je      .done
-    cmp     dword [dwTrayIconInstalled], TRUE
-    jne     .hidden
-    invoke  Shell_NotifyIconW, NIM_DELETE, addr trayIconData
-  .hidden:
-    mov     dword [dwTrayIconInstalled], FALSE
-    mov     dword [dwTrayIconVersion], 0
-    xor     eax, eax
-    ret
   .done:
-    xor     eax, eax
     ret
 endp
 
@@ -424,12 +381,6 @@ proc AddAdvancedMenu uses rbx, hParent
   .append_disable_saving:
     fastcall AppendMenuText, [hAdvanced], rdx, TRAY_COMMAND_DISABLE_SAVING, addr szMenuDisableSaving
     mov     edx, MF_STRING
-    cmp     dword [dwHideTray], FALSE
-    je      .append_hide_tray
-    or      edx, MF_CHECKED
-  .append_hide_tray:
-    fastcall AppendMenuText, [hAdvanced], rdx, TRAY_COMMAND_HIDE_TRAY, addr szMenuHideTray
-    mov     edx, MF_STRING
     cmp     dword [dwUseXamlContextMenu], FALSE
     je      .append_xaml_context_menu
     or      edx, MF_CHECKED
@@ -680,7 +631,7 @@ proc ImportSettings
     test    eax, eax
     jz      .invalid_import
     call    UpdateAccentColor
-    call    RefreshTrayIcon
+    call    RetryTrayIcon
     call    ApplyToAllTaskbars
     call    WriteConfig
     test    eax, eax
@@ -719,13 +670,13 @@ proc ResetSettingsFromMenu uses r12
     call    WriteConfig
     test    eax, eax
     jz      .restore
-    call    RefreshTrayIcon
+    call    RetryTrayIcon
     call    ApplyToAllTaskbars
     ret
 
   .restore:
     call    RestoreConfigState
-    call    RefreshTrayIcon
+    call    RetryTrayIcon
     call    ApplyToAllTaskbars
     invoke  MessageBoxW, [hTrayWindow], addr szMenuSettingsError, addr szMsgTitle, MB_FATAL
   .done:
@@ -758,8 +709,6 @@ proc HandleTrayCommand uses rbx r12
     je      .toggle_disable_saving
     cmp     ebx, TRAY_COMMAND_USE_XAML_CONTEXT_MENU
     je      .toggle_xaml_context_menu
-    cmp     ebx, TRAY_COMMAND_HIDE_TRAY
-    je      .toggle_hide_tray
     cmp     ebx, TRAY_COMMAND_RESET_DYNAMIC_STATE
     je      .reset_dynamic_state
     cmp     ebx, TRAY_COMMAND_RESET_SETTINGS
@@ -1003,11 +952,6 @@ proc HandleTrayCommand uses rbx r12
     xor     dword [dwUseXamlContextMenu], TRUE
     call    WriteConfig
     ret
-  .toggle_hide_tray:
-    xor     dword [dwHideTray], TRUE
-    call    WriteConfig
-    call    RefreshTrayIcon
-    jmp     .done
   .reset_dynamic_state:
     call    ResetDynamicState
     ret
@@ -1028,8 +972,12 @@ proc TrayWndProc uses rbx r12, hwnd, message, wParam, lParam
     je      .explorer_restarted
     cmp     qword [message], WM_REAPPLY_CURRENT_STATE
     je      .reapply_current_state
+    cmp     edx, WM_CLOSE
+    je      .close
     cmp     edx, WM_OPEN_TRAY_MENU
     je      .open_for_keyboard
+    cmp     edx, WM_SETTINGCHANGE
+    je      .display_changed
     cmp     edx, WM_DISPLAYCHANGE
     je      .display_changed
     cmp     edx, ASM_WM_DWMCOMPOSITIONCHANGED
@@ -1088,19 +1036,19 @@ proc TrayWndProc uses rbx r12, hwnd, message, wParam, lParam
   .handled:
     xor     eax, eax
     ret
+  .close:
+    ; Keep the host alive until the main loop restores the bars and removes the icon.
+    invoke  PostQuitMessage, 0
+    jmp     .handled
   .explorer_restarted:
-    mov     dword [dwTrayIconInstalled], FALSE
     mov     dword [dwTrayIconVersion], 0
+  .reapply_current_state:
     call    RetryTrayIcon
     call    ResetDynamicState
     xor     eax, eax
     ret
-  .reapply_current_state:
-    call    RefreshTrayIcon
-    call    ResetDynamicState
-    xor     eax, eax
-    ret
   .display_changed:
+    call    ReadSystemTransparency
     call    ResetDynamicState
     xor     eax, eax
     ret

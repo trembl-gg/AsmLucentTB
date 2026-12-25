@@ -14,10 +14,10 @@ AsmLucentTB написан на x86-64 Assembly (FASM). Это один EXE бе
 
 ### Скачать и запустить
 
-- **Текущая версия с меню из скриншота:** откройте последний успешный запуск [Windows build для ветки main](https://github.com/trembl-gg/AsmLucentTB/actions/workflows/build.yml?query=branch%3Amain), скачайте артефакт **AsmLucentTB-x64** и распакуйте его. Для скачивания может понадобиться вход в GitHub; если артефакт уже недоступен, соберите EXE из исходников.
-- **[Релиз v1.0](https://github.com/trembl-gg/AsmLucentTB/releases/tag/v1.0)** относится к старой версии. Возможности ниже описывают текущую ветку `main`.
+[Скачать AsmLucentTB.exe для Windows x64](https://github.com/trembl-gg/AsmLucentTB/releases/latest/download/AsmLucentTB.exe) · [История выпусков](https://github.com/trembl-gg/AsmLucentTB/releases)
 
-Запустите `AsmLucentTB.exe` из папки, куда можно записывать файлы: рядом создаётся `AsmLucentTB.cfg`. Откройте значок AsmLucentTB в области уведомлений или выполните `.\AsmLucentTB.exe --menu` в PowerShell. Подменю открываются при наведении или клавишей **→**. Запуск с Windows можно включить и отключить в том же меню.
+
+Запустите `AsmLucentTB.exe` из папки, куда можно записывать файлы: рядом создаётся `AsmLucentTB.cfg`. Откройте значок AsmLucentTB в области уведомлений или выполните `.\AsmLucentTB.exe --menu` в PowerShell. Подменю открываются при наведении или клавишей **→**. Запуск с Windows можно включить и отключить в том же меню. Значок остаётся в области уведомлений до выхода через «Закрыть».
 
 ### Оформление и настройки
 
@@ -25,7 +25,7 @@ AsmLucentTB написан на x86-64 Assembly (FASM). Это один EXE бе
 - Профили для рабочего стола, видимых и развёрнутых окон, «Пуска», поиска, представления задач, экономии заряда и Aero Peek.
 - Импорт и экспорт `.cfg` и частичный импорт `settings.json` из TranslucentTB. Исходный JSON не перезаписывается. Все параметры описаны в [справочнике конфигурации](docs/configuration.md).
 
-Это независимая утилита, а не полная замена TranslucentTB. AsmLucentTB не завершает TranslucentTB и не трогает его автозагрузку; лучше не запускать их одновременно. Предпросмотра оттенка в реальном времени нет. Радиус размытия импортируется, но не применяется. Внешний вид эффектов зависит от версии Explorer. Ручная проверка меню проводилась на Windows 10 21H2 (19044); Windows 11 и физическая конфигурация с несколькими мониторами не проверялись.
+Это независимая утилита, а не полная замена TranslucentTB. AsmLucentTB не завершает TranslucentTB и не трогает его автозагрузку; лучше не запускать их одновременно. Предпросмотра оттенка в реальном времени нет. Радиус размытия импортируется, но не применяется. Внешний вид эффектов зависит от версии Explorer. На Windows 10 21H2 (19044) проверены меню и видимость движущегося окна за панелями задач двух мониторов. Windows 11 не проверялась.
 
 ### Собрать из исходников
 
@@ -47,10 +47,10 @@ AsmLucentTB is written in x86-64 assembly with FASM. It runs as a single EXE wit
 
 ### Download and run
 
-- **Current version with the menu shown above:** open the most recent successful [Windows build for main](https://github.com/trembl-gg/AsmLucentTB/actions/workflows/build.yml?query=branch%3Amain), download the **AsmLucentTB-x64** artifact, and extract it. You may need to sign in to GitHub; if the artifact has expired, build the EXE from source.
-- **[Release v1.0](https://github.com/trembl-gg/AsmLucentTB/releases/tag/v1.0)** is an older version. The features below describe the current `main` branch.
+[Download AsmLucentTB.exe for Windows x64](https://github.com/trembl-gg/AsmLucentTB/releases/latest/download/AsmLucentTB.exe) · [Release history](https://github.com/trembl-gg/AsmLucentTB/releases)
 
-Run `AsmLucentTB.exe` from a writable folder: the app creates `AsmLucentTB.cfg` next to it. Open the AsmLucentTB icon in the notification area, or run `.\AsmLucentTB.exe --menu` in PowerShell. Hover over submenus or press **→** to open them. Use the same menu to turn Windows startup on or off.
+
+Run `AsmLucentTB.exe` from a writable folder: the app creates `AsmLucentTB.cfg` next to it. Open the AsmLucentTB icon in the notification area, or run `.\AsmLucentTB.exe --menu` in PowerShell. Hover over submenus or press **→** to open them. Use the same menu to turn Windows startup on or off. The icon stays in the notification area until you choose **Exit**.
 
 ### Appearance and settings
 
@@ -58,7 +58,7 @@ Run `AsmLucentTB.exe` from a writable folder: the app creates `AsmLucentTB.cfg` 
 - Profiles for the desktop, visible and maximized windows, Start, Search, Task View, Battery Saver, and Aero Peek.
 - Import or export `.cfg` settings, or import supported fields from a TranslucentTB `settings.json`. The original JSON is not overwritten. See the [configuration reference (Russian)](docs/configuration.md) for all settings.
 
-AsmLucentTB is an independent utility, not a full replacement for TranslucentTB. It neither stops TranslucentTB nor changes its startup settings; run only one at a time. There is no live tint preview. Blur radius is imported but not applied. The actual appearance depends on the Explorer version. The menu was manually checked on Windows 10 21H2 (19044); Windows 11 and physical multi-monitor setups were not tested.
+AsmLucentTB is an independent utility, not a full replacement for TranslucentTB. It neither stops TranslucentTB nor changes its startup settings; run only one at a time. There is no live tint preview. Blur radius is imported but not applied. The actual appearance depends on the Explorer version. The menu and visibility of a moving window behind both taskbars were checked on a dual-monitor Windows 10 21H2 (19044) system. Windows 11 remains untested.
 
 ### Build from source
 

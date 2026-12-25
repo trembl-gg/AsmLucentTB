@@ -5,6 +5,27 @@
 ; Возвращают LSTATUS (0 = ERROR_SUCCESS), кроме RegValueExists (TRUE/FALSE).
 ;================================================================
 
+; On Windows 10 the blur accent can succeed but draw an opaque surface
+; when system transparency is off. Leave the user's Windows setting alone.
+proc ReadSystemTransparency
+    locals
+        value dd ?
+        bytes dd ?
+    endl
+    mov     dword [bytes], 4
+    invoke  RegGetValueW, HKEY_CURRENT_USER, addr szPersonalizeKey, addr szEnableTransparency,\
+            10h, 0, addr value, addr bytes   ; RRF_RT_REG_DWORD
+    test    eax, eax
+    jnz     .default
+    mov     eax, [value]
+    jmp     .store
+  .default:
+    mov     eax, TRUE
+  .store:
+    mov     [dwSystemTransparency], eax
+    ret
+endp
+
 ;------------------------------------------------
 ; RegValueExists(pSubKey, pName) — TRUE, если значение существует
 ;------------------------------------------------

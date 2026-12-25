@@ -225,6 +225,7 @@ proc VisibleWindowRuleMatches, hwnd
 endp
 
 proc WindowIgnoredMatches, hwnd
+    mov     [hwnd], rcx
     cmp     dword [dwIgnoredWindowCount], 0
     je      .no
     cmp     byte [ignoredProcessRules], 0
@@ -252,9 +253,9 @@ proc WindowIgnoredMatches, hwnd
 endp
 
 proc ResolveWindowRule uses rbx rdi r12 r13 r14 r15, profile, hwnd, inactive
-    mov     r13d, dword [profile]
-    mov     r14, [hwnd]
-    mov     r15d, dword [inactive]
+    mov     r13d, ecx
+    mov     r14, rdx
+    mov     r15d, r8d
     mov     dword [windowRuleResolved], FALSE
     mov     dword [windowRuleAccent], APPEARANCE_INHERIT
     mov     dword [windowRuleColor], APPEARANCE_INHERIT
@@ -604,22 +605,26 @@ proc GetCurrentAppearance uses rbx r12 r13, hMonitor, hTaskbar
   .start:
     cmp     dword [dwStartAppearance], APPEARANCE_INHERIT
     je      .search
+    mov     r12d, [dwStartAppearance]
+    mov     r13d, PROFILE_STARTMENU
     fastcall ForegroundProcessMatches, addr szStartProcess
     test    eax, eax
-    jnz     .start_active
+    jnz     .shell_active
 
   .search:
     cmp     dword [dwSearchAppearance], APPEARANCE_INHERIT
     je      .foreground
+    mov     r12d, [dwSearchAppearance]
+    mov     r13d, PROFILE_SEARCH
     fastcall ForegroundProcessMatches, addr szSearchProcess
     test    eax, eax
-    jnz     .search_active
+    jnz     .shell_active
     fastcall ForegroundProcessMatches, addr szSearchProcess2
     test    eax, eax
-    jnz     .search_active
+    jnz     .shell_active
     fastcall ForegroundProcessMatches, addr szSearchProcess3
     test    eax, eax
-    jnz     .search_active
+    jnz     .shell_active
 
   .foreground:
     cmp     dword [dwMaximizedAppearance], APPEARANCE_INHERIT
@@ -647,13 +652,14 @@ proc GetCurrentAppearance uses rbx r12 r13, hMonitor, hTaskbar
     mov     eax, [dwTaskViewAppearance]
     mov     edx, PROFILE_TASKVIEW
     jmp     .selected
-  .start_active:
-    mov     eax, [dwStartAppearance]
-    mov     edx, PROFILE_STARTMENU
-    jmp     .selected
-  .search_active:
-    mov     eax, [dwSearchAppearance]
-    mov     edx, PROFILE_SEARCH
+  .shell_active:
+    ; Start and Search occupy one display. Keep the other bars on their own profiles.
+    invoke  GetForegroundWindow
+    invoke  MonitorFromWindow, rax, TRAY_MONITOR_NEAREST
+    cmp     rax, [hMonitor]
+    jne     .foreground
+    mov     eax, r12d
+    mov     edx, r13d
     jmp     .selected
   .maximized_active:
     mov     eax, [dwMaximizedAppearance]
@@ -795,6 +801,13 @@ proc ApplyTransparency uses rbx r12 r13
     mov     [dwActiveTintColor], r8d
     mov     [dwActiveTransparency], r9d
   .try_accent:
+    ; Check both direct blur and the fallback from rejected acrylic.
+    cmp     dword [accentPolicy], ACCENT_ENABLE_BLURBEHIND
+    jne     .compose
+    cmp     dword [dwSystemTransparency], FALSE
+    jne     .compose
+    mov     dword [accentPolicy], ACCENT_ENABLE_TRANSPARENTGRADIENT
+  .compose:
     call    UpdateAccentColor
     fastcall SetTaskbarAccent, rbx
     test    eax, eax
@@ -935,7 +948,14 @@ proc SetTaskbarAccent uses rbx rsi rdi r12 r13, hwnd
     mov     [rsi+CACHED_ACCENT.policy], rdx
     mov     edx, [accentColor]
     mov     [rsi+CACHED_ACCENT.color], edx
-    add     r12, ACCENT_RECOVER_MS
+    ; Explorer can reset an individual bar without a notification. When
+    ; readback is unavailable, repair clear bars on the next timer tick.
+    mov     eax, ACCENT_RECOVER_MS
+    cmp     dword [accentPolicy], ACCENT_ENABLE_TRANSPARENTGRADIENT
+    jne     .expire
+    mov     eax, REFRESH_INTERVAL_MS
+  .expire:
+    add     r12, rax
     mov     [rsi+CACHED_ACCENT.until], r12
   .unchanged:
     mov     eax, TRUE

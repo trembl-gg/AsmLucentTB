@@ -139,6 +139,7 @@ import advapi32,\
     RegCloseKey,'RegCloseKey',\
     RegCreateKeyExW,'RegCreateKeyExW',\
     RegDeleteValueW,'RegDeleteValueW',\
+    RegGetValueW,'RegGetValueW',\
     RegOpenKeyExW,'RegOpenKeyExW',\
     RegQueryValueExW,'RegQueryValueExW',\
     RegSetValueExW,'RegSetValueExW'

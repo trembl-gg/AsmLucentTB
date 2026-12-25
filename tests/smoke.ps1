@@ -7,7 +7,7 @@ $exe = Join-Path $testDir 'AsmLucentTB.exe'
 $cfg = Join-Path $testDir 'AsmLucentTB.cfg'
 $json = Join-Path $testDir 'settings.json'
 function Test-Oneshot {
-    $process = Start-Process -FilePath $exe -ArgumentList '--oneshot' -PassThru
+    $process = Start-Process -FilePath $exe -ArgumentList '--oneshot' -WindowStyle Hidden -PassThru
     if (-not $process.WaitForExit(15000)) {
         $process.Kill()
         $process.WaitForExit()
@@ -17,7 +17,7 @@ function Test-Oneshot {
 }
 try {
     Copy-Item -LiteralPath $executablePath -Destination $exe
-    Set-Content -LiteralPath $cfg -Encoding ascii -Value @('appearance=normal','autostart=0','language=ru-RU','maximized=clear')
+    Set-Content -LiteralPath $cfg -Encoding ascii -Value @('appearance=normal','autostart=0','language=ru-RU','maximized=clear','hidetray=1')
     $hash = (Get-FileHash -LiteralPath $cfg).Hash
     Test-Oneshot
     if ((Get-FileHash -LiteralPath $cfg).Hash -ne $hash) { throw 'Existing CFG was rewritten.' }
@@ -27,10 +27,11 @@ try {
         Test-Oneshot
     }
     Remove-Item -LiteralPath $cfg
-    Set-Content -LiteralPath $json -Encoding ascii -Value '{"language":"ru-RU","desktop_appearance":{"accent":"opaque","color":"#112233FF"},"visible_window_appearance":{"enabled":true,"accent":"clear"}}'
+    Set-Content -LiteralPath $json -Encoding ascii -Value '{"language":"ru-RU","hide_tray":true,"desktop_appearance":{"accent":"opaque","color":"#112233FF"},"visible_window_appearance":{"enabled":true,"accent":"clear"}}'
     $hash = (Get-FileHash -LiteralPath $json).Hash
     Test-Oneshot
     $lines = Get-Content -LiteralPath $cfg
+    if ($lines -match '^hidetray=') { throw 'Legacy tray hiding was migrated.' }
     foreach ($expected in 'appearance=opaque', 'color=112233', 'visiblewindow=clear', 'language=ru-RU') {
         if ($expected -notin $lines) { throw "Migration missing: $expected" }
     }

@@ -953,7 +953,7 @@ proc ApplyConfigPair uses rbx rsi
   .try_autostart:
     invoke  lstrcmpiA, rbx, addr szKeyAutostart
     test    eax, eax
-    jnz     .try_hide_tray
+    jnz     .try_disable_saving
 
     fastcall MatchAnyString, rsi, addr tblYes
     test    eax, eax
@@ -968,15 +968,6 @@ proc ApplyConfigPair uses rbx rsi
     jmp     .done
   .ask:
     mov     dword [dwAutostart], AUTOSTART_ASK   ; "ask" и любые другие значения
-    jmp     .done
-  .try_hide_tray:
-    invoke  lstrcmpiA, rbx, addr szKeyHideTray
-    test    eax, eax
-    jnz     .try_disable_saving
-    fastcall ParseBoolean, rsi
-    cmp     eax, APPEARANCE_INVALID
-    je      .done
-    mov     [dwHideTray], eax
     jmp     .done
   .try_disable_saving:
     invoke  lstrcmpiA, rbx, addr szKeyDisableSaving
@@ -2403,9 +2394,6 @@ proc ParseTtbJson uses rbx rsi r12
     invoke  lstrcmpiA, addr jsonStringBuffer, addr szJsonBattery
     test    eax, eax
     jz      .battery
-    invoke  lstrcmpiA, addr jsonStringBuffer, addr szJsonHideTray
-    test    eax, eax
-    jz      .hide_tray
     invoke  lstrcmpiA, addr jsonStringBuffer, addr szJsonDisableSaving
     test    eax, eax
     jz      .disable_saving
@@ -2443,12 +2431,6 @@ proc ParseTtbJson uses rbx rsi r12
   .battery:
     fastcall JsonParseAppearance, PROFILE_BATTERY, TRUE
     jmp     .check_value
-  .hide_tray:
-    fastcall JsonReadBoolean
-    cmp     eax, APPEARANCE_INVALID
-    je      .skip_value
-    mov     [dwHideTray], eax
-    jmp     .advance
   .disable_saving:
     fastcall JsonReadBoolean
     cmp     eax, APPEARANCE_INVALID
@@ -2679,7 +2661,6 @@ proc ResetConfigDefaults uses rdi
     mov     dword [dwTransparency], DEFAULT_TRANSPARENCY
     mov     dword [dwTintColor], 0
     mov     dword [dwAutostart], AUTOSTART_ASK
-    mov     dword [dwHideTray], FALSE
     mov     dword [dwDisableSaving], FALSE
     mov     dword [dwUseXamlContextMenu], TRUE
     invoke  GetUserDefaultUILanguage
@@ -3114,7 +3095,6 @@ proc WriteConfig uses rbx rsi rdi r12 r13 r14 r15
         batteryName dq ?
         peekName dq ?
         visibleName dq ?
-        hideTrayName dq ?
         disableSavingName dq ?
         xamlContextMenuName dq ?
         languageName dq ?
@@ -3155,8 +3135,6 @@ proc WriteConfig uses rbx rsi rdi r12 r13 r14 r15
     mov     [batteryName], rax
     fastcall AppearanceName, [dwPeekAppearance]
     mov     [peekName], rax
-    fastcall BooleanName, [dwHideTray]
-    mov     [hideTrayName], rax
     fastcall BooleanName, [dwDisableSaving]
     mov     [disableSavingName], rax
     fastcall BooleanName, [dwUseXamlContextMenu]
@@ -3166,7 +3144,7 @@ proc WriteConfig uses rbx rsi rdi r12 r13 r14 r15
     cmp     dword [dwMenuLanguage], MENU_LANGUAGE_RUSSIAN
     cmove   rax, rcx
     mov     [languageName], rax
-    invoke  wsprintfA, addr cfgBuffer, addr szFmtConfig, [dwTransparency], [dwTintColor], rdi, r12, [visibleName], r13, r14, r15, rbx, [batteryName], [peekName], [hideTrayName], [disableSavingName], [xamlContextMenuName], [languageName], rsi
+    invoke  wsprintfA, addr cfgBuffer, addr szFmtConfig, [dwTransparency], [dwTintColor], rdi, r12, [visibleName], r13, r14, r15, rbx, [batteryName], [peekName], [disableSavingName], [xamlContextMenuName], [languageName], rsi
     invoke  lstrlenA, addr cfgBuffer
     lea     rcx, [cfgBuffer]
     add     rcx, rax
